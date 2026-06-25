@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description"
+    content="Dashboard de Machine Learning — Regressão Linear para previsão de faturamento mensal com base na quantidade de produtos vendidos." />
+  <title>ML Dashboard — Regressão Linear</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+
+<body>
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="header" id="header">
+    <div class="header__inner">
+      <div class="header__brand">
+        <span class="header__icon">🧠</span>
+        <div>
+          <h1 class="header__title">ML Dashboard</h1>
+          <p class="header__sub">Regressão Linear · Previsão de Faturamento</p>
+        </div>
+      </div>
+      <span class="header__badge">scikit-learn</span>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ═══ KPI CARDS ═══ -->
+    <section class="kpis" id="kpis">
+      <article class="card kpi" id="kpi-r2">
+        <span class="kpi__icon">📈</span>
+        <p class="kpi__label">Precisão do Modelo (R²)</p>
+        <p class="kpi__value" data-value="{{ (r2 * 100)|round(2) }}">{{ (r2 * 100)|round(2) }}%</p>
+        <div class="kpi__bar">
+          <div class="kpi__bar-fill" style="width: {{ (r2 * 100)|round(1) }}%;"></div>
+        </div>
+      </article>
+
+      <article class="card kpi" id="kpi-coef">
+        <span class="kpi__icon">⚙️</span>
+        <p class="kpi__label">Coeficiente Angular (a)</p>
+        <p class="kpi__value">{{ coef_angular|round(2) }}</p>
+        <p class="kpi__hint">R$ por unidade vendida</p>
+      </article>
+
+      <article class="card kpi" id="kpi-intercept">
+        <span class="kpi__icon">📐</span>
+        <p class="kpi__label">Intercepto (b)</p>
+        <p class="kpi__value">{{ coef_linear|round(2) }}</p>
+        <p class="kpi__hint">Custo base estimado</p>
+      </article>
+
+      <article class="card kpi" id="kpi-equation">
+        <span class="kpi__icon">🔢</span>
+        <p class="kpi__label">Equação do Modelo</p>
+        <p class="kpi__value kpi__value--sm">y = {{ coef_angular|round(2) }}x + ({{ coef_linear|round(2) }})</p>
+        <p class="kpi__hint">Faturamento = a × Produtos + b</p>
+      </article>
+    </section>
+
+    <!-- ═══ CHART ═══ -->
+    <section class="card chart-section" id="chart-section">
+      <h2 class="section-title"><span class="section-icon">📊</span> Gráfico de Regressão Linear</h2>
+      <div class="chart-wrapper">
+        <img id="chart-img" src="data:image/png;base64,{{ grafico_b64 }}"
+          alt="Gráfico de Regressão Linear — Faturamento vs Produtos Vendidos" />
+      </div>
+    </section>
+
+    <!-- ═══ PREDICTOR ═══ -->
+    <section class="card predictor" id="predictor">
+      <h2 class="section-title"><span class="section-icon">🚀</span> Simulador de Previsão</h2>
+      <p class="predictor__desc">Insira a quantidade de produtos vendidos para prever o faturamento.</p>
+
+      <form id="predict-form" class="predictor__form" autocomplete="off">
+        <div class="input-group">
+          <label for="input-qty" class="input-group__label">Quantidade de Produtos</label>
+          <input id="input-qty" type="number" min="0" step="1" placeholder="Ex: 750" class="input-group__field"
+            required />
+        </div>
+        <button type="submit" id="btn-predict" class="btn btn--primary">
+          <span class="btn__text">Calcular Previsão</span>
+          <span class="btn__loader" hidden></span>
+        </button>
+      </form>
+
+      <div id="result-area" class="predictor__result" hidden>
+        <div class="result-card">
+          <p class="result-card__label">Faturamento Previsto</p>
+          <p class="result-card__value" id="result-value">R$ 0,00</p>
+          <p class="result-card__qty" id="result-qty">para 0 produtos</p>
+        </div>
+      </div>
+
+      <!-- Histórico de previsões -->
+      <div id="history-area" class="predictor__history" hidden>
+        <h3 class="history__title">Histórico de Previsões</h3>
+        <table class="table table--history" id="history-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Produtos</th>
+              <th>Faturamento Previsto</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ DATA TABLE ═══ -->
+    <section class="card data-section" id="data-section">
+      <h2 class="section-title"><span class="section-icon">🗂️</span> Dados de Vendas <span class="table-counter"
+          id="table-counter">({{ tabela|length }} registros)</span></h2>
+      <div class="table-wrap">
+        <table class="table" id="data-table">
+          <thead>
+            <tr>
+              <th>Produtos Vendidos</th>
+              <th>Faturamento (R$)</th>
+              <th>Tipo</th>
+            </tr>
+          </thead>
+          <tbody id="data-body">
+            {% for row in tabela %}
+            <tr>
+              <td>{{ '{:,}'.format(row.produtos) }}</td>
+              <td>R$ {{ '{:,.2f}'.format(row.faturamento) }}</td>
+              <td><span class="badge badge--real">Real</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ HOW IT WORKS ═══ -->
+    <section class="card howto" id="howto">
+      <h2 class="section-title"><span class="section-icon">💡</span> Como Funciona?</h2>
+      <div class="howto__grid">
+        <div class="howto__step">
+          <div class="howto__num">1</div>
+          <h3>Coleta de Dados</h3>
+          <p>Dados históricos de vendas e faturamento são coletados e organizados em uma planilha.</p>
+        </div>
+        <div class="howto__step">
+          <div class="howto__num">2</div>
+          <h3>Treinamento</h3>
+          <p>O modelo de Regressão Linear aprende a relação entre produtos vendidos e faturamento.</p>
+        </div>
+        <div class="howto__step">
+          <div class="howto__num">3</div>
+          <h3>Previsão</h3>
+          <p>Com o modelo treinado, basta informar a quantidade de produtos para prever o faturamento.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer class="footer" id="footer">
+    <div class="footer__content">
+      <p class="footer__credits">Desenvolvido por <strong>Caio Simões Martins</strong> 🚀</p>
+      <div class="footer__links">
+        <a href="mailto:caiosimoesmartins@gmail.com" class="footer__link" title="E-mail de Contato">
+          ✉️ caiosimoesmartins@gmail.com
+        </a>
+        <a href="https://github.com/C4ioSimoes" target="_blank" rel="noopener noreferrer" class="footer__link" title="Perfil no GitHub">
+          🐙 github.com/C4ioSimoes
+        </a>
+      </div>
+      <p class="footer__tech">Machine Learning &middot; Regressão Linear &middot; Python &middot; scikit-learn</p>
+    </div>
+  </footer>
+
+  <script>
+    // ── Elements ─────────────────────────────────────────
+    const form = document.getElementById('predict-form');
+    const inputQty = document.getElementById('input-qty');
+    const btnPredict = document.getElementById('btn-predict');
+    const resultArea = document.getElementById('result-area');
+    const resultVal = document.getElementById('result-value');
+    const resultQty = document.getElementById('result-qty');
+    const histArea = document.getElementById('history-area');
+    const histBody = document.getElementById('history-body');
+    const dataBody = document.getElementById('data-body');
+    const tableCounter = document.getElementById('table-counter');
+
+    let historyCount = 0;
+    let totalRows = dataBody.querySelectorAll('tr').length;
+
+    function formatBRL(n) {
+      return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatNum(n) {
+      return n.toLocaleString('pt-BR');
+    }
+
+    function updateCounter() {
+      tableCounter.textContent = `(${totalRows} registros)`;
+    }
+
+    // ── Insert prediction into data table (sorted) ───────
+    function insertIntoDataTable(qty, faturamento) {
+      const rows = Array.from(dataBody.querySelectorAll('tr'));
+      const newRow = document.createElement('tr');
+      newRow.classList.add('row--prediction', 'row--new');
+      newRow.innerHTML = `
+        <td>${formatNum(qty)}</td>
+        <td>${formatBRL(faturamento)}</td>
+        <td><span class="badge badge--prediction">Previsão</span></td>
+      `;
+
+      // Find the right position (sorted by qty ascending)
+      let inserted = false;
+      for (const row of rows) {
+        const rowQty = parseInt(row.cells[0].textContent.replace(/\D/g, ''), 10);
+        if (qty < rowQty) {
+          dataBody.insertBefore(newRow, row);
+          inserted = true;
+          break;
+        }
+      }
+      if (!inserted) dataBody.appendChild(newRow);
+
+      totalRows++;
+      updateCounter();
+
+      // Flash animation then scroll into view
+      requestAnimationFrame(() => {
+        newRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      // Remove the 'new' highlight after animation
+      setTimeout(() => newRow.classList.remove('row--new'), 2000);
+    }
+
+    // ── Form submit ──────────────────────────────────────
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const qty = parseInt(inputQty.value, 10);
+      if (isNaN(qty) || qty < 0) return;
+
+      btnPredict.disabled = true;
+      btnPredict.querySelector('.btn__text').textContent = 'Calculando...';
+      btnPredict.querySelector('.btn__loader').hidden = false;
+
+      try {
+        const res = await fetch('/prever', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quantidade: qty }),
+        });
+        const data = await res.json();
+
+        // Resultado principal
+        resultVal.textContent = formatBRL(data.faturamento);
+        resultQty.textContent = `para ${formatNum(data.quantidade)} produtos`;
+        resultArea.hidden = false;
+        resultArea.classList.add('fade-in');
+
+        // Histórico (mini-table)
+        historyCount++;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${historyCount}</td><td>${formatNum(data.quantidade)}</td><td>${formatBRL(data.faturamento)}</td>`;
+        tr.classList.add('fade-in');
+        histBody.prepend(tr);
+        histArea.hidden = false;
+
+        // ★ Inserir na tabela principal em tempo real
+        insertIntoDataTable(data.quantidade, data.faturamento);
+
+      } catch (err) {
+        resultVal.textContent = 'Erro na previsão';
+        resultArea.hidden = false;
+      } finally {
+        btnPredict.disabled = false;
+        btnPredict.querySelector('.btn__text').textContent = 'Calcular Previsão';
+        btnPredict.querySelector('.btn__loader').hidden = true;
+        inputQty.value = '';
+        inputQty.focus();
+      }
+    });
+
+    // ── Animate KPIs on load ─────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.kpi, .card').forEach((el, i) => {
+        el.style.animationDelay = `${i * 0.08}s`;
+      });
+    });
+  </script>
+</body>
+
+</html>
